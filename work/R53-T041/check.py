@@ -143,9 +143,9 @@ def sha256_file(path: pathlib.Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def probe_tool_version(cmd: list[str]) -> str:
+def probe_tool_version(cmd: list[str], cwd: pathlib.Path | None = None) -> str:
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=False)
     except OSError as exc:
         return f"not available ({exc})"
     output = (proc.stdout or proc.stderr).strip().splitlines()
@@ -382,7 +382,7 @@ def run_failure_condition_checks(repo_root: pathlib.Path, check_script_path: pat
             elif scenario == "nonzero_child_exit":
                 pkg_path = tmp_exercise / "package.json"
                 pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
-                pkg["scripts"]["test"] = 'node -e "process.exit(2)"'
+                pkg["scripts"]["test"] = 'node -e "process.exit(2)" --'
                 pkg_path.write_text(json.dumps(pkg, indent=2) + "\n", encoding="utf-8")
             elif scenario == "incorrect_expected_output":
                 spec_path = tmp_exercise / "sieve.spec.js"
@@ -397,13 +397,15 @@ def run_failure_condition_checks(repo_root: pathlib.Path, check_script_path: pat
                     encoding="utf-8",
                 )
             elif scenario == "modified_learner_solution":
+                tamper_script = tmp_repo / "tamper.mjs"
+                tamper_script.write_text(
+                    "import fs from 'node:fs';\n"
+                    f"fs.appendFileSync({json.dumps(str(tmp_exercise / 'sieve.js'))}, '\\n// tampered\\n');\n",
+                    encoding="utf-8",
+                )
                 pkg_path = tmp_exercise / "package.json"
                 pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
-                sieve_js_escaped = json.dumps(str(tmp_exercise / "sieve.js"))
-                pkg["scripts"]["test"] = (
-                    f"node -e \"require('fs').appendFileSync({sieve_js_escaped}, '\\n// tampered\\n')\" "
-                    "&& corepack pnpm jest"
-                )
+                pkg["scripts"]["test"] = f"node {json.dumps(str(tamper_script))} && corepack pnpm jest"
                 pkg_path.write_text(json.dumps(pkg, indent=2) + "\n", encoding="utf-8")
 
             proc = subprocess.run(
@@ -413,9 +415,20 @@ def run_failure_condition_checks(repo_root: pathlib.Path, check_script_path: pat
                 text=True,
                 check=False,
             )
+            combined_output = f"{proc.stdout}\n{proc.stderr}"
             combined_msg = (proc.stderr or proc.stdout).strip().splitlines()
-            detail = combined_msg[-1] if combined_msg else f"exit code {proc.returncode}"
+            error_lines = [line for line in combined_msg if line.startswith("ERROR:") or line.startswith("AssertionError:")]
+            detail = error_lines[-1] if error_lines else (combined_msg[-1] if combined_msg else f"exit code {proc.returncode}")
+            detail = re.sub(r"(?:/private)?/var/folders/\S+", "<TEMP_DIR>", detail)
             rejected = proc.returncode != 0
+            if scenario == "nonzero_child_exit" and "exit code 2" not in combined_output:
+                raise AssertionError(
+                    f"nonzero_child_exit failed for unexpected reason: {combined_output}"
+                )
+            if scenario == "modified_learner_solution" and "learner immutability" not in combined_output:
+                raise AssertionError(
+                    f"modified_learner_solution failed for unexpected reason: {combined_output}"
+                )
             results.append(
                 {
                     "condition": scenario,
@@ -496,8 +509,8 @@ def main(argv: list[str] | None = None) -> int:
         "node": probe_tool_version(["node", "--version"]),
         "npm": probe_tool_version(["npm", "--version"]),
         "corepack": probe_tool_version(["corepack", "--version"]),
-        "pnpm": probe_tool_version(["pnpm", "--version"]),
-        "jest": probe_tool_version(["corepack", "pnpm", "jest", "--version"]),
+        "pnpm": probe_tool_version(["pnpm", "--version"], cwd=repo_root),
+        "jest": probe_tool_version(["corepack", "pnpm", "jest", "--version"], cwd=repo_root),
         "jest_declared": str(exercise_pkg.get("devDependencies", {}).get("jest", "unknown")),
     }
 
@@ -529,10 +542,37 @@ def main(argv: list[str] | None = None) -> int:
             "zero_test_check_passed": False,
             "test_failures_none": False,
             "named_cases_verified": False,
+            "learner_stub_unsolved": False,
             "original_learner_solution_unchanged": False,
             "overall_status": "FAIL",
         },
     }
+
+    def sanitize_tmp(text: str, tmp_root: str) -> str:
+        resolved = str(pathlib.Path(tmp_root).resolve())
+        return text.replace(resolved, "<TEMP_DIR>").replace(tmp_root, "<TEMP_DIR>")
+
+    # Verify the learner stub is still unsolved in a separate temporary copy.
+    if not args.skip_failure_checks:
+        with tempfile.TemporaryDirectory(prefix="r53-t041-stub-") as stub_tmp:
+            stub_dir = pathlib.Path(stub_tmp) / exercise_dir.name
+            shutil.copytree(exercise_dir, stub_dir, symlinks=True)
+            root_node_modules = repo_root / "node_modules"
+            if root_node_modules.exists() and not (stub_dir / "node_modules").exists():
+                (stub_dir / "node_modules").symlink_to(root_node_modules)
+            stub_env = os.environ.copy()
+            stub_env["CI"] = "true"
+            stub_proc = subprocess.run(
+                ["corepack", "pnpm", "run", "test", "--watchAll=false"],
+                cwd=stub_dir,
+                env=stub_env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if stub_proc.returncode == 0:
+                raise AssertionError("Learner stub unexpectedly passed tests; expected unsolved stub.")
+            evidence["verification_results"]["learner_stub_unsolved"] = True
 
     with tempfile.TemporaryDirectory(prefix="r53-t041-sieve-") as tmp_root:
         temp_exercise_dir = pathlib.Path(tmp_root) / exercise_dir.name
@@ -572,8 +612,8 @@ def main(argv: list[str] | None = None) -> int:
             "--json",
             f"--outputFile={jest_json_path}",
         ]
-        evidence["inputs"]["test_command"] = cmd
-        evidence["inputs"]["test_command_display"] = " ".join(cmd)
+        evidence["inputs"]["test_command"] = [sanitize_tmp(part, tmp_root) for part in cmd]
+        evidence["inputs"]["test_command_display"] = " ".join(evidence["inputs"]["test_command"])
 
         env = os.environ.copy()
         env["CI"] = "true"
@@ -596,8 +636,8 @@ def main(argv: list[str] | None = None) -> int:
             stderr = f"Command failed to launch: {exc}"
 
         evidence["verification_results"]["child_returncode"] = returncode
-        evidence["verification_results"]["test_stdout"] = stdout
-        evidence["verification_results"]["test_stderr"] = stderr
+        evidence["verification_results"]["test_stdout"] = sanitize_tmp(stdout, tmp_root)
+        evidence["verification_results"]["test_stderr"] = sanitize_tmp(stderr, tmp_root)
 
         # Verify original learner solution stayed untouched regardless of test outcome.
         current_solution_hashes = {str(p.relative_to(repo_root)): sha256_file(p) for p in solution_paths}

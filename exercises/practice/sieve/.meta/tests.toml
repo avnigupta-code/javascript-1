@@ -3,7 +3,7 @@
 # so comments can be added in a "comment" key.
 
 [88529125-c4ce-43cc-bb36-1eb4ddd7b44f]
-# primes(1) calls sieve(1), which hits `if (n <= 1) return []` before building the 2..n candidate range.
+# primes(1) calls sieve(1), which hits `if (n <= 1) { return []; }` before building the 2..n candidate range.
 description = "no primes under two"
 
 [4afe9474-c705-4477-9923-840e1024cc2b]

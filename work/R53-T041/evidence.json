@@ -4,15 +4,9 @@
     "config_json": "exercises/practice/sieve/.meta/config.json",
     "tests_toml": "exercises/practice/sieve/.meta/tests.toml",
     "resolved_files": {
-      "solution": [
-        "sieve.js"
-      ],
-      "test": [
-        "sieve.spec.js"
-      ],
-      "example": [
-        ".meta/proof.ci.js"
-      ]
+      "solution": ["sieve.js"],
+      "test": ["sieve.spec.js"],
+      "example": [".meta/proof.ci.js"]
     },
     "package_test_script": "corepack pnpm jest",
     "test_command": [
@@ -23,9 +17,9 @@
       "--watchAll=false",
       "--verbose",
       "--json",
-      "--outputFile=/var/folders/z_/1c23bj79041cq47pxgkg5vh80000gn/T/r53-t041-sieve-70kl9rwk/jest-results.json"
+      "--outputFile=<TEMP_DIR>/jest-results.json"
     ],
-    "test_command_display": "corepack pnpm run test --watchAll=false --verbose --json --outputFile=/var/folders/z_/1c23bj79041cq47pxgkg5vh80000gn/T/r53-t041-sieve-70kl9rwk/jest-results.json",
+    "test_command_display": "corepack pnpm run test --watchAll=false --verbose --json --outputFile=<TEMP_DIR>/jest-results.json",
     "target_uuids": [
       "88529125-c4ce-43cc-bb36-1eb4ddd7b44f",
       "4afe9474-c705-4477-9923-840e1024cc2b",
@@ -49,14 +43,10 @@
       "canonical_description": "find first prime",
       "jest_test_name": "finds first prime",
       "input": 2,
-      "expected": [
-        2
-      ],
+      "expected": [2],
       "actual": {
         "jest_status": "passed",
-        "node_output": [
-          2
-        ]
+        "node_output": [2]
       }
     },
     {
@@ -64,20 +54,10 @@
       "canonical_description": "find primes up to 10",
       "jest_test_name": "finds primes up to 10",
       "input": 10,
-      "expected": [
-        2,
-        3,
-        5,
-        7
-      ],
+      "expected": [2, 3, 5, 7],
       "actual": {
         "jest_status": "passed",
-        "node_output": [
-          2,
-          3,
-          5,
-          7
-        ]
+        "node_output": [2, 3, 5, 7]
       }
     }
   ],
@@ -120,10 +100,11 @@
     "zero_test_check_passed": true,
     "test_failures_none": true,
     "named_cases_verified": true,
+    "learner_stub_unsolved": true,
     "original_learner_solution_unchanged": true,
     "overall_status": "PASS",
-    "test_stdout": "\n> @exercism/javascript-sieve@ test /private/var/folders/z_/1c23bj79041cq47pxgkg5vh80000gn/T/r53-t041-sieve-70kl9rwk/sieve\n> corepack pnpm jest \"--watchAll=false\" \"--verbose\" \"--json\" \"--outputFile=/var/folders/z_/1c23bj79041cq47pxgkg5vh80000gn/T/r53-t041-sieve-70kl9rwk/jest-results.json\"\n\n",
-    "test_stderr": "(node:34965) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.\n(Use `node --trace-warnings ...` to show where the warning was created)\nPASS ./sieve.spec.js\n  Sieve\n    \u2713 no primes under two (1 ms)\n    \u2713 finds first prime\n    \u2713 finds primes up to 10\n    \u2713 limit is prime\n    \u2713 finds primes up to 1000\n\nTest Suites: 1 passed, 1 total\nTests:       5 passed, 5 total\nSnapshots:   0 total\nTime:        0.28 s\nRan all test suites.\nTest results written to: ../../../../../../../../var/folders/z_/1c23bj79041cq47pxgkg5vh80000gn/T/r53-t041-sieve-70kl9rwk/jest-results.json\n",
+    "test_stdout": "\n> @exercism/javascript-sieve@ test <TEMP_DIR>/sieve\n> corepack pnpm jest \"--watchAll=false\" \"--verbose\" \"--json\" \"--outputFile=<TEMP_DIR>/jest-results.json\"\n\n",
+    "test_stderr": "(node:2843) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.\n(Use `node --trace-warnings ...` to show where the warning was created)\nPASS ./sieve.spec.js\n  Sieve\n    \u2713 no primes under two (1 ms)\n    \u2713 finds first prime\n    \u2713 finds primes up to 10\n    \u2713 limit is prime\n    \u2713 finds primes up to 1000 (1 ms)\n\nTest Suites: 1 passed, 1 total\nTests:       5 passed, 5 total\nSnapshots:   0 total\nTime:        0.226 s\nRan all test suites.\nTest results written to: ../../../../../../../..<TEMP_DIR>/jest-results.json\n",
     "learner_solution_sha256": {
       "exercises/practice/sieve/sieve.js": "6e2420e5a9cbdaf587662f41f94a4251d1750ad7709a3298136da6f13a0fd257"
     },
@@ -140,13 +121,13 @@
       "condition": "failed_test",
       "rejected": true,
       "returncode": 1,
-      "detail": "Test results written to: ../../../../../../../../var/folders/z_/1c23bj79041cq47pxgkg5vh80000gn/T/r53-t041-sieve-xsp333g9/jest-results.json"
+      "detail": "ERROR: test command failed with exit code 1"
     },
     {
       "condition": "nonzero_child_exit",
       "rejected": true,
       "returncode": 1,
-      "detail": "node: bad option: --outputFile=/var/folders/z_/1c23bj79041cq47pxgkg5vh80000gn/T/r53-t041-sieve-b1k8z4qi/jest-results.json"
+      "detail": "ERROR: test command failed with exit code 2"
     },
     {
       "condition": "incorrect_expected_output",
@@ -158,7 +139,7 @@
       "condition": "modified_learner_solution",
       "rejected": true,
       "returncode": 1,
-      "detail": "Node.js v26.13.1"
+      "detail": "ERROR: named case verification or learner immutability check failed"
     }
   ]
 }
